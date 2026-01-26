@@ -13,7 +13,6 @@
       --muted:#c7cffc;
       --border:rgba(255,255,255,.14);
 
-      /* High contrast accents */
       --accent:#7aa2ff;
       --good:#28e08b;
       --warn:#ffd43b;
@@ -154,7 +153,7 @@
       position:absolute; inset:0;
       width:100%; height:100%;
       object-fit:contain;
-      opacity:.45; /* keep curve visible behind overlay */
+      opacity:.45;
       display:none;
       background:rgba(0,0,0,.18);
     }
@@ -190,13 +189,12 @@
       <h1>Exercise Hormesis Learning Tool</h1>
       <p>
         Students enter <span class="mono">real training numbers</span>. The tool estimates whether the plan is
-        <span class="mono">too little / just right / too much</span> using common validated training ranges and recovery logic.
-        The dot moves along the bell curve to visualize hormesis.
+        <span class="mono">too little / just right / too much</span> using research-informed training norms and recovery logic
+        <span class="mono">(teaching model)</span>. The dot moves along the bell curve to visualize hormesis.
       </p>
     </header>
 
     <div class="grid">
-      <!-- LEFT: Inputs -->
       <section class="card">
         <h2 class="sectionTitle">1) Choose modality + enter values</h2>
 
@@ -220,14 +218,13 @@
               <p class="name" id="formTitle">Inputs</p>
               <p class="desc" id="formDesc">Enter your plan. Units are standardized for teaching.</p>
             </div>
-            <div class="pill mono" id="doseIndexPill"><span>Hormesis dose index: </span><span id="doseIndex">—</span><span>/100</span></div>
+            <div class="pill mono" id="doseIndexPill"><span>Modeled hormesis score: </span><span id="doseIndex">—</span><span>/100</span></div>
           </div>
 
-          <!-- Dynamic inputs -->
           <div class="inputs" id="inputsArea"></div>
 
           <div class="btnRow">
-            <button id="btnLoadExample">Load validated example</button>
+            <button id="btnLoadExample">Load example program</button>
             <button id="btnReset">Reset</button>
           </div>
 
@@ -235,17 +232,17 @@
         </div>
 
         <div class="callout">
-          <h3>How the “science” is baked in (simplified but defensible)</h3>
+          <h3>How the “science” is baked in (simplified teaching model)</h3>
           <ul>
-            <li><b>Endurance (marathon):</b> uses weekly mileage + intensity (%VO₂max proxy) + hard-day spacing to estimate cumulative stress and tissue risk.</li>
-            <li><b>100 m:</b> weights maximal intensity and sprint volume heavily; penalizes inadequate recovery (CNS + ATP-PCr quality).</li>
-            <li><b>Hypertrophy:</b> emphasizes weekly sets and proximity-to-failure proxy (reps & %1RM) and requires 48–72h muscle recovery for high volumes.</li>
-            <li><b>Powerlifting:</b> weights %1RM and heavy set volume strongly; requires long set rest and 48–96h between heavy exposures.</li>
+            <li><b>Endurance (marathon):</b> uses weekly mileage + intensity proxy + hard-day spacing to estimate cumulative stress and tissue risk.</li>
+            <li><b>100 m:</b> weights maximal intensity and sprint volume heavily; penalizes inadequate recovery (quality/velocity drop risk).</li>
+            <li><b>Hypertrophy:</b> emphasizes weekly sets and adds an explicit effort proxy (<span class="mono">RIR</span>); requires 48–72h muscle recovery when volumes are high.</li>
+            <li><b>Powerlifting:</b> weights %1RM and heavy set volume strongly; includes rest-between-sets; encourages 48–96h between heavy exposures.</li>
           </ul>
+          <div class="badge">This score is an educational model—not a validated diagnostic metric.</div>
         </div>
       </section>
 
-      <!-- RIGHT: Visualization + conclusion -->
       <section class="card">
         <h2 class="sectionTitle">2) Hormesis curve + conclusion</h2>
 
@@ -258,26 +255,19 @@
             </label>
           </div>
           <div class="vizBody">
-            <!-- User-provided curve image background -->
             <img id="curveBg" class="bgImg" alt="Hormesis curve background" />
-            <!-- SVG overlay: curve + dot + zones -->
             <svg id="overlay" class="overlaySvg" viewBox="0 0 1000 500" preserveAspectRatio="none">
-              <!-- zones -->
               <rect x="0" y="0" width="340" height="500" fill="rgba(255,212,59,.10)"></rect>
               <rect x="340" y="0" width="410" height="500" fill="rgba(40,224,139,.10)"></rect>
               <rect x="750" y="0" width="250" height="500" fill="rgba(255,77,109,.10)"></rect>
 
-              <!-- baseline -->
               <line x1="40" y1="430" x2="960" y2="430" stroke="rgba(255,255,255,.22)" stroke-width="2"/>
 
-              <!-- bell curve path (drawn) -->
               <path id="bellPath" d="" fill="none" stroke="rgba(157,183,255,.85)" stroke-width="4"/>
 
-              <!-- dot -->
               <circle id="dot" cx="500" cy="200" r="10" fill="rgba(255,255,255,.95)"/>
               <circle id="dotGlow" cx="500" cy="200" r="20" fill="rgba(122,162,255,.20)"/>
 
-              <!-- labels -->
               <text x="180" y="465" fill="rgba(255,255,255,.75)" font-size="22" text-anchor="middle">Too little</text>
               <text x="545" y="465" fill="rgba(255,255,255,.75)" font-size="22" text-anchor="middle">Just right</text>
               <text x="875" y="465" fill="rgba(255,255,255,.75)" font-size="22" text-anchor="middle">Too much</text>
@@ -307,9 +297,6 @@
   </div>
 
   <script>
-    // -----------------------------
-    // Helpers
-    // -----------------------------
     const el = (id) => document.getElementById(id);
     const clamp = (x, lo, hi) => Math.max(lo, Math.min(hi, x));
     const lerp = (a,b,t) => a + (b-a)*t;
@@ -320,37 +307,29 @@
       dot.classList.add(state);
     }
     function classifyZone(dose){
-      // 0-34 underdose, 35-75 adaptive, 76-100 overdose risk
       if (dose <= 34) return {zone:"Too little", state:"warn"};
       if (dose <= 75) return {zone:"Just right", state:"good"};
       return {zone:"Too much", state:"bad"};
     }
 
-    // -----------------------------
-    // Bell curve drawing + dot positioning
-    // -----------------------------
     function bellY(x01){
-      // Gaussian-like curve, peak around 0.55
       const mu = 0.55, sigma = 0.18;
       const z = (x01 - mu) / sigma;
-      const y = Math.exp(-0.5 * z * z); // 0..1
-      return y;
+      return Math.exp(-0.5 * z * z);
     }
     function buildBellPath(){
       const left=60, right=940, base=430, height=320;
       let d = "";
       const steps = 180;
       for(let i=0;i<=steps;i++){
-        const t = i/steps; // 0..1
+        const t = i/steps;
         const x = lerp(left, right, t);
-        const y01 = bellY(t);
-        const y = base - y01 * height;
+        const y = base - bellY(t) * height;
         d += (i===0 ? `M ${x.toFixed(2)} ${y.toFixed(2)}` : ` L ${x.toFixed(2)} ${y.toFixed(2)}`);
       }
       el("bellPath").setAttribute("d", d);
     }
     function moveDot(doseIndex){
-      // map 0..100 -> 0..1 across curve
       const t = clamp(doseIndex/100, 0, 1);
       const left=60, right=940, base=430, height=320;
       const x = lerp(left, right, t);
@@ -360,17 +339,6 @@
       el("dotGlow").setAttribute("cx", x);
       el("dotGlow").setAttribute("cy", y);
     }
-
-    // -----------------------------
-    // “Science-based” ranges + scoring logic
-    // (Simplified but aligned with common validated programming norms)
-    // -----------------------------
-    // We compute:
-    // 1) Training stress score (0..100-ish)
-    // 2) Recovery adequacy factor (0..1)
-    // 3) DoseIndex = clamp(stress / recoveryFactorScaled)
-    //
-    // The goal is to teach *tradeoffs*: as stress rises, you need more recovery.
 
     const MODES = {
       marathon: {
@@ -384,23 +352,19 @@
         ],
         example: {mileage: 40, vo2: 70, hardGap: 2, freq: 5},
         rangesText:
-          "Validated marathon-style plans commonly build to ~30–60+ miles/week (individualized), keep most running ~60–75% VO₂max, include 1–2 quality days/week, and separate hard days by ~1–2+ days.",
+          "Example norms (teaching model): many marathon plans build to ~30–60+ miles/week (individualized), keep most running easy/moderate, include 1–2 quality days/week, and separate hard days by ~1–2+ days.",
         score(values){
           const mileage = clamp(values.mileage, 0, 120);
           const vo2 = clamp(values.vo2, 40, 95);
           const hardGap = clamp(values.hardGap, 0, 7);
           const freq = clamp(values.freq, 0, 10);
 
-          // Stress:
-          // mileage is dominant; intensity adds nonlinear tissue/metabolic stress; frequency adds cumulative exposure.
-          const mileageScore = clamp((mileage/60)*60, 0, 60); // 0..60
-          const intensityScore = clamp(((vo2-55)/35)*25, 0, 25); // 55->0, 90->~25
-          const freqScore = clamp(((freq-3)/4)*15, 0, 15); // 3->0, 7->15
-          const stress = mileageScore + intensityScore + freqScore; // 0..100
+          const mileageScore = clamp((mileage/60)*60, 0, 60);
+          const intensityScore = clamp(((vo2-55)/35)*25, 0, 25);
+          const freqScore = clamp(((freq-3)/4)*15, 0, 15);
+          const stress = mileageScore + intensityScore + freqScore;
 
-          // Recovery adequacy:
-          // hard-day spacing: 2 days is strong, 1 day moderate, <1 risky for repeated hard sessions.
-          const rec = clamp(hardGap/2, 0, 1); // 0..1
+          const rec = clamp(hardGap/2, 0, 1);
           return {stress, recMinDays: 1.0, recFactor: rec};
         },
         suggestions(values){
@@ -415,7 +379,7 @@
 
       sprint100: {
         name: "100 m training",
-        adaptation: "Max velocity + RFD + sprint mechanics (CNS-limited)",
+        adaptation: "Max velocity + RFD + sprint mechanics (quality-limited)",
         fields: [
           {id:"reps", label:"Max-quality sprint reps", unit:"reps/session", type:"number", step:"1", min:0, placeholder:"e.g., 8"},
           {id:"intensity", label:"Intensity", unit:"% max sprint speed", type:"number", step:"1", min:70, max:100, placeholder:"e.g., 97"},
@@ -424,61 +388,63 @@
         ],
         example: {reps: 8, intensity: 97, intraRest: 4, recDays: 2},
         rangesText:
-          "Validated speed programs prioritize quality: ~6–12 max-quality reps/session, ~95–100% max speed, ~3–6 min rest between reps, and ~2–3 days between true speed sessions.",
+          "Example norms (teaching model): quality speed work often uses ~6–12 reps/session, ~95–100% speed, ~3–6 min rest, and ~2–3 days between true speed sessions.",
         score(values){
           const reps = clamp(values.reps, 0, 20);
           const inten = clamp(values.intensity, 70, 100);
           const intra = clamp(values.intraRest, 0, 10);
           const recDays = clamp(values.recDays, 0, 7);
 
-          // Stress: intensity dominates; reps adds; inadequate rest increases stress (quality drop).
-          const intensityScore = clamp(((inten-88)/12)*60, 0, 60); // 88->0, 100->60
+          const intensityScore = clamp(((inten-88)/12)*60, 0, 60);
           const repsScore = clamp((reps/12)*25, 0, 25);
-          // penalty if intraRest < 3 min (becomes conditioning)
           const restPenalty = clamp(((3 - intra)/3)*15, 0, 15);
           const stress = clamp(intensityScore + repsScore + restPenalty, 0, 100);
 
-          // Recovery factor: speed sessions typically need ~2 days (48h+) for quality.
-          const recFactor = clamp(recDays/2, 0, 1); // 0..1
+          const recFactor = clamp(recDays/2, 0, 1);
           return {stress, recMinDays: 2.0, recFactor};
         },
         suggestions(values){
           const fixes=[];
-          if(values.intraRest < 3) fixes.push("Increase rest between sprints to ~3–6 minutes to preserve max velocity mechanics.");
-          if(values.recDays < 2) fixes.push("Increase days between speed sessions (often ~2–3 days for CNS readiness).");
+          if(values.intraRest < 3) fixes.push("Increase rest between sprints (~3–6 min) to preserve max-velocity mechanics.");
+          if(values.recDays < 2) fixes.push("Increase days between speed sessions (often ~2–3 days for quality).");
           if(values.reps > 12 && values.intensity > 95) fixes.push("Too many max reps at very high intensity—reduce reps or intensity to maintain quality.");
-          if(fixes.length===0) fixes.push("Quality-focused—monitor times/velocity to keep reps truly maximal.");
+          if(fixes.length===0) fixes.push("Quality-focused—monitor velocity/times to keep reps truly maximal.");
           return fixes;
         }
       },
 
       hypertrophy: {
         name: "Resistance—Hypertrophy",
-        adaptation: "Fiber CSA via volume + tension near failure (recoverable volume-limited)",
+        adaptation: "Fiber CSA via volume + tension + effort (recoverable volume-limited)",
         fields: [
           {id:"pct", label:"Load", unit:"% 1RM", type:"number", step:"1", min:20, max:95, placeholder:"e.g., 70"},
           {id:"reps", label:"Reps per set", unit:"reps", type:"number", step:"1", min:1, max:30, placeholder:"e.g., 10"},
           {id:"sets", label:"Working sets", unit:"sets per muscle/week", type:"number", step:"1", min:0, max:40, placeholder:"e.g., 14"},
+          {id:"rir", label:"Effort", unit:"RIR (0–5)", type:"number", step:"1", min:0, max:5, placeholder:"e.g., 2"},
           {id:"recDays", label:"Recovery before training same muscle again", unit:"days", type:"number", step:"0.5", min:0, placeholder:"e.g., 2"}
         ],
-        example: {pct: 70, reps: 10, sets: 14, recDays: 2},
+        example: {pct: 70, reps: 10, sets: 14, rir: 2, recDays: 2},
         rangesText:
-          "Validated hypertrophy norms: ~60–80% 1RM for ~6–12 reps, ~10–20 hard sets/muscle/week (individualized), and ~2–3 days before re-hitting the same muscle hard when volume is high.",
+          "Example norms (teaching model): loads often ~60–80% 1RM, ~6–12 reps (but broad ranges work), ~10–20 hard sets/muscle/week (individualized), with ~2–3 days before hitting the same muscle hard again when volume is high.",
         score(values){
           const pct = clamp(values.pct, 20, 95);
           const reps = clamp(values.reps, 1, 30);
           const sets = clamp(values.sets, 0, 40);
+          const rir = clamp(values.rir ?? 3, 0, 5);
           const recDays = clamp(values.recDays, 0, 7);
 
-          // Tension score peaks in classic zone; too light can work but often needs more sets—kept simple.
-          const tensionScore = clamp(((pct-50)/30)*35, 0, 35); // 50->0, 80->35
-          // reps near 6-12 are "efficient"; very high reps lower tension but can still add stress
-          const repsScore = clamp((1 - Math.abs(reps-10)/12) * 15, 0, 15); // peak around 10
-          const volumeScore = clamp((sets/20)*50, 0, 50); // 0..50
-          const stress = clamp(tensionScore + repsScore + volumeScore, 0, 100);
+          // Tension: higher % contributes, but not everything
+          const tensionScore = clamp(((pct-50)/30)*30, 0, 30); // 0..30
 
-          // Recovery: with higher sets, need >=2 days; we scale recFactor relative to 2.5 days.
-          // Also reduce recovery adequacy if sets are very high.
+          // Effort: closer to failure (lower RIR) increases stimulus per set
+          const effortScore = clamp(((5 - rir)/5) * 20, 0, 20); // 0..20
+
+          // Volume: major driver (teaching model)
+          const volumeScore = clamp((sets/20)*50, 0, 50); // 0..50
+
+          const stress = clamp(tensionScore + effortScore + volumeScore, 0, 100);
+
+          // Recovery adequacy scales with days, and slightly drags down when sets are very high
           const base = clamp(recDays/2.5, 0, 1);
           const volumeDrag = clamp((sets-20)/20, 0, 1) * 0.25; // up to -0.25
           const recFactor = clamp(base - volumeDrag, 0, 1);
@@ -488,40 +454,42 @@
         suggestions(values){
           const fixes=[];
           if(values.sets >= 18 && values.recDays < 2) fixes.push("High weekly sets with low recovery—add recovery days or split volume across more sessions.");
-          if(values.pct >= 80 && values.reps >= 10) fixes.push("Very heavy load with high reps is unusual—check if %1RM estimate is accurate or adjust reps/load.");
-          if(values.sets < 8) fixes.push("Likely underdosed for growth—consider increasing weekly sets (often toward ~10–20).");
-          if(fixes.length===0) fixes.push("Reasonable hypertrophy dose—ensure sets are hard (close to failure) and recovery is adequate.");
+          if((values.rir ?? 3) >= 4 && values.sets < 14) fixes.push("Many sets are likely too easy (high RIR). Either push closer to failure (lower RIR) or increase hard sets.");
+          if(values.sets < 8) fixes.push("Likely underdosed for growth—consider increasing weekly hard sets (often toward ~10+).");
+          if(fixes.length===0) fixes.push("Reasonable hypertrophy dose—ensure enough hard sets and adequate recovery.");
           return fixes;
         }
       },
 
       powerlifting: {
         name: "Resistance—Powerlifting",
-        adaptation: "Neural drive + skill under heavy loads (CNS + tissue-limited)",
+        adaptation: "Neural drive + skill under heavy loads (quality-limited)",
         fields: [
           {id:"pct", label:"Main lift intensity", unit:"% 1RM", type:"number", step:"1", min:50, max:100, placeholder:"e.g., 88"},
           {id:"reps", label:"Reps per set", unit:"reps", type:"number", step:"1", min:1, max:10, placeholder:"e.g., 3"},
           {id:"sets", label:"Heavy working sets", unit:"sets/session", type:"number", step:"1", min:0, max:40, placeholder:"e.g., 16"},
+          {id:"setRest", label:"Rest between heavy sets", unit:"minutes", type:"number", step:"0.5", min:0, max:10, placeholder:"e.g., 4"},
           {id:"recDays", label:"Recovery before heavy exposure again", unit:"days", type:"number", step:"0.5", min:0, placeholder:"e.g., 3"}
         ],
-        example: {pct: 88, reps: 3, sets: 16, recDays: 3},
+        example: {pct: 88, reps: 3, sets: 16, setRest: 4, recDays: 3},
         rangesText:
-          "Validated strength programming often uses ~80–95% 1RM for low reps (1–5), moderate heavy set volume, long rests, and ~2–4 days between heavy exposures for the same lift pattern depending on load/volume.",
+          "Example norms (teaching model): heavy work often uses ~80–95% 1RM for low reps (1–5), moderate heavy set volume, longer rests (~3–5 min), and ~2–4 days between heavy exposures for a given lift pattern depending on load/volume.",
         score(values){
           const pct = clamp(values.pct, 50, 100);
           const reps = clamp(values.reps, 1, 10);
           const sets = clamp(values.sets, 0, 40);
+          const setRest = clamp(values.setRest ?? 3, 0, 10);
           const recDays = clamp(values.recDays, 0, 10);
 
-          // Stress: intensity is very dominant; sets add; lower reps slightly reduce per-set fatigue but still heavy.
-          const intensityScore = clamp(((pct-75)/20)*65, 0, 65); // 75->0, 95->65
+          const intensityScore = clamp(((pct-75)/20)*65, 0, 65);
           const volumeScore = clamp((sets/22)*35, 0, 35);
-          // penalty if reps too high at high % (quality/tech risk)
           const repPenalty = (pct >= 90 && reps >= 5) ? 10 : 0;
 
-          const stress = clamp(intensityScore + volumeScore + repPenalty, 0, 100);
+          const restPenalty = clamp(((3 - setRest) / 3) * 10, 0, 10);
+          const unrealisticPenalty = (pct >= 92 && reps >= 6) ? 15 : 0;
 
-          // Recovery factor: heavy exposures typically need ~3 days baseline; more if very heavy/voluminous.
+          const stress = clamp(intensityScore + volumeScore + repPenalty + restPenalty + unrealisticPenalty, 0, 100);
+
           const base = clamp(recDays/3.0, 0, 1);
           const heavyDrag = (pct >= 92 ? 0.15 : 0) + (sets >= 20 ? 0.15 : 0);
           const recFactor = clamp(base - heavyDrag, 0, 1);
@@ -531,6 +499,8 @@
         suggestions(values){
           const fixes=[];
           if(values.recDays < 2) fixes.push("Increase recovery between heavy sessions (often ~2–4 days for the same lift pattern).");
+          if(values.setRest < 3 && values.pct >= 85) fixes.push("Increase rest between heavy sets (~3–5 min) to protect quality and technique.");
+          if(values.pct >= 92 && values.reps >= 6) fixes.push("This %1RM × reps combo is likely unrealistic—verify your %1RM estimate or reduce reps.");
           if(values.pct > 92 && values.sets > 18) fixes.push("Very high intensity + high heavy set volume—reduce sets or intensity or add recovery.");
           if(values.pct < 75 && values.sets < 8) fixes.push("Likely underdosed for maximal strength—consider adding heavier work or more heavy sets.");
           if(fixes.length===0) fixes.push("Balanced strength dose—protect quality with good rest and manage fatigue via deloads when needed.");
@@ -539,29 +509,20 @@
       }
     };
 
-    // Compute a single dose index 0..100 that drives dot position
     function computeDoseIndex(modeKey, values){
       const mode = MODES[modeKey];
       const {stress, recMinDays, recFactor} = mode.score(values);
 
-      // Recovery scaling: if recFactor is low, effective dose becomes higher (overload risk)
-      // Keep it stable: recFactor 1.0 -> multiplier 1.0; recFactor 0.0 -> multiplier 2.2
       const recoveryMultiplier = lerp(2.2, 1.0, recFactor);
 
-      // Slight extra penalty if below minimum "validated" spacing
       const recDays = Number(values.recDays ?? values.hardGap ?? 0);
       const belowMin = recDays < recMinDays;
       const belowPenalty = belowMin ? 1.15 : 1.0;
 
       const raw = stress * recoveryMultiplier * belowPenalty;
-
-      // Normalize to 0..100 (cap)
       return clamp(Math.round(raw), 0, 100);
     }
 
-    // -----------------------------
-    // Dynamic form rendering
-    // -----------------------------
     function makeInput(field, value){
       const wrapper = document.createElement("div");
       const lab = document.createElement("label");
@@ -587,7 +548,6 @@
         const v = Number(el(f.id)?.value);
         values[f.id] = isFinite(v) ? v : 0;
       }
-      // Normalize naming for recovery day detection
       if(values.recDays === undefined && values.hardGap !== undefined) values.recDays = values.hardGap;
       return values;
     }
@@ -596,7 +556,7 @@
       const mode = MODES[modeKey];
       el("adaptText").textContent = `Primary adaptation: ${mode.adaptation}`;
       el("formTitle").textContent = mode.name;
-      el("formDesc").textContent = "Enter your plan. The conclusion is based on common validated programming norms (simplified for teaching).";
+      el("formDesc").textContent = "Enter your plan. The conclusion is based on research-informed programming norms (simplified teaching model).";
       el("rangeHint").textContent = mode.rangesText;
 
       const area = el("inputsArea");
@@ -604,16 +564,11 @@
       for(const f of mode.fields){
         area.appendChild(makeInput(f, preset?.[f.id]));
       }
-
-      // attach input listeners
       for(const f of mode.fields){
         el(f.id).addEventListener("input", update);
       }
     }
 
-    // -----------------------------
-    // Conclusion + explanation
-    // -----------------------------
     function update(){
       const modeKey = el("modality").value;
       const mode = MODES[modeKey];
@@ -626,10 +581,8 @@
       setDotState(z.state);
       el("zoneText").textContent = `Zone: ${z.zone}`;
 
-      // Move dot on bell curve
       moveDot(doseIndex);
 
-      // Build conclusion text
       const conclusion = (z.zone === "Too little")
         ? "Too little stimulus → minimal adaptation signal"
         : (z.zone === "Just right")
@@ -638,7 +591,6 @@
 
       el("conclusion").textContent = conclusion;
 
-      // Explain with mode-specific logic
       const {stress, recMinDays, recFactor} = mode.score(values);
       const recDays = Number(values.recDays ?? 0);
       const belowMin = recDays < recMinDays;
@@ -646,11 +598,10 @@
       const explain = [
         `This estimate combines a stress score (${Math.round(stress)}/100) with recovery adequacy (factor ${(recFactor).toFixed(2)}).`,
         belowMin ? `Recovery spacing is below a typical minimum for this goal (~${recMinDays} days), which pushes you toward the “too much” side.` : `Recovery spacing meets typical minimums for this goal (~${recMinDays} days).`,
-        `Hormesis dose index ≈ ${doseIndex}/100 (used to position the dot).`
+        `Modeled hormesis score ≈ ${doseIndex}/100 (used to position the dot).`
       ].join(" ");
       el("explain").textContent = explain;
 
-      // Fix suggestions
       const fixes = mode.suggestions(values);
       const ul = el("fixes");
       ul.innerHTML = "";
@@ -661,9 +612,6 @@
       }
     }
 
-    // -----------------------------
-    // Image incorporation (user-upload background)
-    // -----------------------------
     el("imgUpload").addEventListener("change", (e) => {
       const file = e.target.files?.[0];
       if(!file) return;
@@ -673,9 +621,6 @@
       img.style.display = "block";
     });
 
-    // -----------------------------
-    // Buttons
-    // -----------------------------
     el("btnLoadExample").addEventListener("click", () => {
       const modeKey = el("modality").value;
       renderForm(modeKey, MODES[modeKey].example);
@@ -684,13 +629,10 @@
 
     el("btnReset").addEventListener("click", () => {
       const modeKey = el("modality").value;
-      renderForm(modeKey, {}); // blank
+      renderForm(modeKey, {});
       update();
     });
 
-    // -----------------------------
-    // Init
-    // -----------------------------
     buildBellPath();
     el("modality").addEventListener("change", () => {
       const modeKey = el("modality").value;
@@ -698,7 +640,6 @@
       update();
     });
 
-    // initial load with examples
     renderForm("marathon", MODES.marathon.example);
     update();
   </script>
